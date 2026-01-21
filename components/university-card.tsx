@@ -12,6 +12,7 @@ interface University {
   location: string
   country: string
   type: string
+  level: string
   established: number
   ranking: {
     qs: number
@@ -85,6 +86,7 @@ export function UniversityCard({ university, onSave, onViewCourses, onViewDetail
               <div className="flex items-center space-x-4 text-sm">
                 <Badge variant="secondary">#{university.ranking.qs} QS Ranking</Badge>
                 <Badge variant="outline">{university.type}</Badge>
+                <Badge variant="outline">{university.level}</Badge>
                 {/* <span className="text-muted-foreground">Est. {university.established}</span> */}
               </div>
             </div>
@@ -102,12 +104,7 @@ export function UniversityCard({ university, onSave, onViewCourses, onViewDetail
               </div>
             </div>
 
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center text-sm">
-                <Star className="h-3 w-3 text-yellow-500 mr-1" />
-                {university.rating} ({university.reviews} reviews)
-              </div>
-            </div>
+
           </div>
 
 

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Search, Filter, Building, Database, Wifi, WifiOff } from "lucide-react"
+import { Search, Filter, Building } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -15,8 +15,11 @@ import { UniversityCard } from "@/components/university-card"
 import { Navigation } from "@/components/navigation"
 import { getSchools, type School } from "@/lib/api"
 
-const regions = ["All Regions", "Beijing", "Shanghai", "Guangdong", "Zhejiang", "Jiangsu", "Hubei", "Sichuan"]
-const types = ["All Types", "Public", "Private", "Comprehensive", "Medical", "Language", "Normal"]
+
+
+
+const types = ["All Types", "Private", "Public", "Public University", "National Research Institute", "Private University", "Sino-foreign Cooperative University", "Sino-foreign Cooperative"]
+const levels = ["All Levels", "Ordinary", "211 Project", "985 Project", "Double World-Class", "Project 211 & Project 985", "Research University", "College"]
 const subjects = [
   "All Subjects",
   "Business",
@@ -62,9 +65,12 @@ function avgFee(
 export default function UniversitiesPage() {
   const router = useRouter()
   const [searchQuery, setSearchQuery] = useState("")
-  const [selectedRegion, setSelectedRegion] = useState("All Regions")
   const [selectedType, setSelectedType] = useState("All Types")
+  const [selectedLevel, setSelectedLevel] = useState("All Levels")
   const [selectedSubject, setSelectedSubject] = useState("All Subjects")
+
+  // 筛选复选框状态
+  const [showScholarships, setShowScholarships] = useState(false)
 
   // 默认排序方式
   const [sortBy, setSortBy] = useState("name")
@@ -74,19 +80,16 @@ export default function UniversitiesPage() {
   const [error, setError] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
-  const [isRealData, setIsRealData] = useState(false)
 
   const fetchSchools = async (page = 1) => {
     setLoading(true)
 
-    console.log("[v0] Fetching schools with params:", { page, searchQuery, selectedRegion, selectedType })
+    console.log("[v0] Fetching schools with params:", { page, searchQuery, selectedType })
 
     const params = {
       page,
       limit: 400, //一页显示的学校数量
       search: searchQuery || undefined,
-      location: selectedRegion !== "All Regions" ? selectedRegion : undefined,
-      type: selectedType !== "All Types" ? selectedType : undefined,
     }
 
     
@@ -95,10 +98,8 @@ export default function UniversitiesPage() {
     if (response.error && !response.data) {
       setError(response.error)
       setSchools([])
-      setIsRealData(false)
     } else if (response.data) {
       console.log("[v0] Received schools data:", response.data.schools.length, "schools")
-      setIsRealData(response.data.isRealData || false)
       setError(null)
 
       // 将 API 数据转换为前端 University 类型
@@ -108,6 +109,7 @@ export default function UniversitiesPage() {
         location: school.location,
         country: "China",
         type: school.attribute || school.type,
+        level: school.level || "Unknown",
         established: 1900,
         ranking: {
           qs: Math.floor(Math.random() * 100) + 1,
@@ -144,13 +146,16 @@ export default function UniversitiesPage() {
   // 每当搜索查询或过滤条件变化时，重新获取学校列表
   useEffect(() => {
     fetchSchools(1)
-  }, [searchQuery, selectedRegion, selectedType])
+  }, [searchQuery])
 
   const filteredSchools = schools.filter((school) => {
     const matchesSubject =
       selectedSubject === "All Subjects" ||
       school.popularSubjects.some((subject) => subject.toLowerCase().includes(selectedSubject.toLowerCase()))
-    return matchesSubject
+    const matchesScholarships = !showScholarships || school.scholarships > 0
+    const matchesType = selectedType === "All Types" || school.type.toLowerCase() === selectedType.toLowerCase()
+    const matchesLevel = selectedLevel === "All Levels" || school.level?.toLowerCase() === selectedLevel.toLowerCase()
+    return matchesSubject && matchesScholarships && matchesType && matchesLevel
   })
 
   // 根据排序选项对学校进行排序
@@ -207,39 +212,10 @@ export default function UniversitiesPage() {
                 Discover world-class universities and find your perfect academic home
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <Badge variant={isRealData ? "default" : "secondary"} className="flex items-center gap-1">
-                {isRealData ? (
-                  <>
-                    <Wifi className="h-3 w-3" />
-                    实时数据
-                  </>
-                ) : (
-                  <>
-                    <WifiOff className="h-3 w-3" />
-                    演示数据
-                  </>
-                )}
-              </Badge>
-              {!isRealData && (
-                <Button variant="outline" size="sm" onClick={() => fetchSchools(1)} className="text-xs">
-                  重试连接
-                </Button>
-              )}
-            </div>
           </div>
         </div>
 
-        {!isRealData && (
-          <div className="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-            <div className="flex items-center gap-2">
-              <Database className="h-4 w-4 text-yellow-600" />
-              <p className="text-sm text-yellow-800">
-                <strong>注意：</strong> 当前显示的是演示数据。请确保Python后端服务器正在运行在 https://studyapi.vgit.cn
-              </p>
-            </div>
-          </div>
-        )}
+
 
         <div className="mb-8">
           <div className="relative">
@@ -270,12 +246,16 @@ export default function UniversitiesPage() {
                       <SheetDescription>Refine your search to find the perfect university</SheetDescription>
                     </SheetHeader>
                     <UniversityFilters
-                      selectedRegion={selectedRegion}
-                      setSelectedRegion={setSelectedRegion}
                       selectedType={selectedType}
                       setSelectedType={setSelectedType}
+                      selectedLevel={selectedLevel}
+                      setSelectedLevel={setSelectedLevel}
                       selectedSubject={selectedSubject}
                       setSelectedSubject={setSelectedSubject}
+                      sortBy={sortBy}
+                      setSortBy={setSortBy}
+                      showScholarships={showScholarships}
+                      setShowScholarships={setShowScholarships}
                     />
                   </SheetContent>
                 </Sheet>
@@ -291,12 +271,16 @@ export default function UniversitiesPage() {
                   </CardHeader>
                   <CardContent>
                     <UniversityFilters
-                      selectedRegion={selectedRegion}
-                      setSelectedRegion={setSelectedRegion}
                       selectedType={selectedType}
                       setSelectedType={setSelectedType}
+                      selectedLevel={selectedLevel}
+                      setSelectedLevel={setSelectedLevel}
                       selectedSubject={selectedSubject}
                       setSelectedSubject={setSelectedSubject}
+                      sortBy={sortBy}
+                      setSortBy={setSortBy}
+                      showScholarships={showScholarships}
+                      setShowScholarships={setShowScholarships}
                     />
                   </CardContent>
                 </Card>
@@ -380,39 +364,31 @@ export default function UniversitiesPage() {
 }
 
 function UniversityFilters({
-  selectedRegion,
-  setSelectedRegion,
   selectedType,
   setSelectedType,
+  selectedLevel,
+  setSelectedLevel,
   selectedSubject,
   setSelectedSubject,
+  sortBy,
+  setSortBy,
+  showScholarships,
+  setShowScholarships,
 }: {
-  selectedRegion: string
-  setSelectedRegion: (value: string) => void
   selectedType: string
   setSelectedType: (value: string) => void
+  selectedLevel: string
+  setSelectedLevel: (value: string) => void
   selectedSubject: string
   setSelectedSubject: (value: string) => void
+  sortBy: string
+  setSortBy: (value: string) => void
+  showScholarships: boolean
+  setShowScholarships: (value: boolean) => void
 }) {
   return (
     <div className="space-y-6">
-      <div className="space-y-3">
-        <h4 className="font-medium">Region</h4>
-        <Select value={selectedRegion} onValueChange={setSelectedRegion}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {regions.map((region) => (
-              <SelectItem key={region} value={region}>
-                {region}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
 
-      <Separator />
 
       <div className="space-y-3">
         <h4 className="font-medium">University Type</h4>
@@ -424,6 +400,24 @@ function UniversityFilters({
             {types.map((type) => (
               <SelectItem key={type} value={type}>
                 {type}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <Separator />
+
+      <div className="space-y-3">
+        <h4 className="font-medium">University Level</h4>
+        <Select value={selectedLevel} onValueChange={setSelectedLevel}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {levels.map((level) => (
+              <SelectItem key={level} value={level}>
+                {level}
               </SelectItem>
             ))}
           </SelectContent>
@@ -454,21 +448,29 @@ function UniversityFilters({
         <h4 className="font-medium">Quick Filters</h4>
         <div className="space-y-2">
           <div className="flex items-center space-x-2">
-            <Checkbox id="top-100" />
-            <label htmlFor="top-100" className="text-sm">
-              Top 100 Ranked
-            </label>
-          </div>
-          <div className="flex items-center space-x-2">
-            <Checkbox id="scholarships-available" />
+            <Checkbox id="scholarships-available" checked={showScholarships} onChange={(e) => setShowScholarships(e.target.checked)} />
             <label htmlFor="scholarships-available" className="text-sm">
               Scholarships Available
             </label>
           </div>
+        </div>
+      </div>
+
+      <Separator />
+
+      <div className="space-y-3">
+        <h4 className="font-medium">Average Tuition Sort</h4>
+        <div className="space-y-2">
           <div className="flex items-center space-x-2">
-            <Checkbox id="high-international" />
-            <label htmlFor="high-international" className="text-sm">
-              High International %
+            <Checkbox id="fees-low" checked={sortBy === "fees-low"} onChange={() => setSortBy("fees-low")} />
+            <label htmlFor="fees-low" className="text-sm">
+              Average Tuition (Low to High)
+            </label>
+          </div>
+          <div className="flex items-center space-x-2">
+            <Checkbox id="fees-high" checked={sortBy === "fees-high"} onChange={() => setSortBy("fees-high")} />
+            <label htmlFor="fees-high" className="text-sm">
+              Average Tuition (High to Low)
             </label>
           </div>
         </div>

@@ -17,9 +17,9 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 
 // API base URL from environment
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://studyapi.vgit.cn';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
-// Subjects, countries, levels (these can be fetched dynamically if needed)
+// 课程筛选过滤器
 const subjects = ["All Subjects", "Business", "Computer Science", "Engineering", "Medicine", "Finance", "Data Science"]
 const countries = ["All Countries", "Australia", "Canada", "UK", "USA", "Switzerland"]
 const levels = ["All Levels", "Undergraduate", "Postgraduate", "PhD"]
@@ -38,11 +38,11 @@ export default function CoursesPage() {
   const [courses, setCourses] = useState([])
   const [totalCourses, setTotalCourses] = useState(0)
   const [page, setPage] = useState(1)
-  const [limit] = useState(1000) // Adjust limit as needed
+  const [limit] = useState(1000) // 一次显示限制
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
-  // Fetch courses from API
+  // 从 API 获取课程数据
   useEffect(() => {
     const fetchCourses = async () => {
       setLoading(true)
@@ -56,38 +56,38 @@ export default function CoursesPage() {
           limit: limit.toString(),
         })
 
-        // Add more filters if backend supports (e.g., subject, country, fee)
-        // Note: Backend may need extension for feeRange, subject, country
-        if (selectedSubject !== "All Subjects") params.append('subject', selectedSubject) // Assuming backend supports
+        // 如果后端支持，请添加更多过滤器(例如，主题、国家、费用)
+        // 注意:后端可能需要扩展以处理费用范围、主题和国家
+        if (selectedSubject !== "All Subjects") params.append('subject', selectedSubject) // 需要后端支持
         if (selectedCountry !== "All Countries") params.append('location', selectedCountry)
-        // Fee range: Backend doesn't support yet; filter frontend or extend API
+        // 非用范围，需要后端支持
 
         const response = await fetch(`${API_URL}/api/programs?${params.toString()}`)
         if (!response.ok) throw new Error('Failed to fetch courses')
         const data = await response.json()
 
-        // Map backend fields to frontend expected (e.g., course_name -> title)
+        // 将后端数据映射到前端课程结构
         const mappedCourses = data.programs.map(course => ({
           id: course.id,
           title: course.course_name,
           university: course.school_name,
           location: course.location,
-          country: course.location.split(', ')[1] || '', // Assume location format "City, Country"
+          country: course.location.split(', ')[1] || '', // 假设位置格式为 "城市, 国家"
           level: course.course_type,
-          subject: '', // Add if backend provides
+          subject: '', 
           duration: course.duration,
           fee: parseInt(course.tuition) || 0,
-          currency: 'RMB', // Assume or from backend
-          rating: 4.5, // Mock or add to backend
-          reviews: 100, // Mock or add
-          description: course.entry_requirements?.slice(0, 100) + '...', // Truncate
+          currency: 'RMB', // 假设为人民币
+          rating: 4.5, // 评分
+          reviews: 100, // 评论
+          description: course.entry_requirements?.slice(0, 100) + '...', // 
           startDate: course.start_date,
           applicationDeadline: course.deadline,
           requirements: course.entry_requirements?.split('\n') || [],
         }))
 
         setCourses(prev => page === 1 ? mappedCourses : [...prev, ...mappedCourses])
-        setTotalCourses(data.total || mappedCourses.length) // If backend provides total
+        setTotalCourses(data.total || mappedCourses.length) // 如果后端提供总数
       } catch (err) {
         setError(err.message)
       } finally {
@@ -96,9 +96,9 @@ export default function CoursesPage() {
     }
 
     fetchCourses()
-  }, [searchQuery, selectedSubject, selectedCountry, selectedLevel, feeRange, page]) // Dependencies trigger refetch
+  }, [searchQuery, selectedSubject, selectedCountry, selectedLevel, feeRange, page]) // 依赖项 触发重新获取
 
-  // Client-side sorting (since backend may not support all sorts)
+  // 渲染层排序方式
   const sortedCourses = [...courses].sort((a, b) => {
     switch (sortBy) {
       case "fee-low":
@@ -114,10 +114,10 @@ export default function CoursesPage() {
     }
   })
 
-  // Client-side fee filter (extend backend if needed)
+  // 费用过滤器
   const filteredCourses = sortedCourses.filter(course => course.fee >= feeRange[0] && course.fee <= feeRange[1])
 
-  // Handlers (unchanged)
+  // 处理器
   const handleSaveCourse = (courseId: number) => {
     if (user) {
       saveCourse(courseId.toString())
@@ -179,13 +179,13 @@ export default function CoursesPage() {
       </nav>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header (unchanged) */}
+        {/* 标题 */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold font-serif mb-2">Find Your Perfect Course</h1>
           <p className="text-muted-foreground">Discover thousands of courses from top universities worldwide</p>
         </div>
 
-        {/* Search Bar (unchanged) */}
+        {/* 搜索栏（未更改） */}
         <div className="mb-8">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
@@ -199,7 +199,7 @@ export default function CoursesPage() {
         </div>
 
         <div className="grid lg:grid-cols-4 gap-8">
-          {/* Filters Sidebar (unchanged) */}
+          {/* 过滤器侧边栏 */}
           <div className="lg:col-span-1">
             <div className="sticky top-24">
               <div className="lg:hidden mb-4">
@@ -216,11 +216,11 @@ export default function CoursesPage() {
                       <SheetDescription>Refine your search to find the perfect course</SheetDescription>
                     </SheetHeader>
                     <FilterContent
-                      selectedSubject={selectedSubject}
-                      setSelectedSubject={setSelectedSubject}
-                      selectedCountry={selectedCountry}
-                      setSelectedCountry={setSelectedCountry}
-                      selectedLevel={selectedLevel}
+                      selectedSubject={selectedSubject}      
+                      setSelectedSubject={setSelectedSubject}   
+                      selectedCountry={selectedCountry}   
+                      setSelectedCountry={setSelectedCountry}  
+                      selectedLevel={selectedLevel}  
                       setSelectedLevel={setSelectedLevel}
                       feeRange={feeRange}
                       setFeeRange={setFeeRange}

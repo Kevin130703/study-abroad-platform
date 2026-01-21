@@ -1,5 +1,5 @@
 const API_BASE_URL =
-  process.env.NODE_ENV === "production" ? "https://studyapi.vgit.cn/api" : "https://studyapi.vgit.cn/api"
+  process.env.NODE_ENV === "production" ? "http://localhost:8000/api" : "http://localhost:8000/api"
 
 export interface School {
   id: number
@@ -66,7 +66,6 @@ export async function getSchools(
     total: number
     page: number
     totalPages: number
-    isRealData: boolean
   }>
 > {
   try {
@@ -107,7 +106,6 @@ export async function getSchools(
     return {
       data: {
         ...data,
-        isRealData: true,
       },
     }
   } catch (error) {
@@ -122,7 +120,6 @@ export async function getSchools(
         total: 20,
         page: params.page || 1,
         totalPages: 2,
-        isRealData: false,
       },
     }
   }
