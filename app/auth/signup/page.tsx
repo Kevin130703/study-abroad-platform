@@ -4,6 +4,7 @@ import type React from "react"
 
 import { useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Globe, Eye, EyeOff, Mail, Lock, User } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -12,6 +13,8 @@ import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useAuth } from "@/components/auth-provider"
+import { registerUser } from "@/lib/api"
 
 const countries = [
   "Australia",
@@ -40,6 +43,9 @@ export default function SignUpPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const router = useRouter()
+  const { signUp: authSignUp } = useAuth()
 
   const handleInputChange = (field: string, value: string | boolean) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -48,25 +54,51 @@ export default function SignUpPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
+    setError(null)
 
     // Basic validation
     if (formData.password !== formData.confirmPassword) {
-      alert("Passwords don't match")
+      setError("Passwords don't match")
       setIsLoading(false)
       return
     }
 
     if (!formData.agreeToTerms) {
-      alert("Please agree to the terms and conditions")
+      setError("Please agree to the terms and conditions")
       setIsLoading(false)
       return
     }
 
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-
-    console.log("Sign up attempt:", formData)
-    setIsLoading(false)
+    try {
+      // Call actual register API
+      const response = await registerUser({
+        username: `${formData.firstName}${formData.lastName}`,
+        email: formData.email,
+        password: formData.password,
+        full_name: `${formData.firstName} ${formData.lastName}`,
+        country: formData.country
+      })
+      
+      if (!response.error && response.token && response.user) {
+        // Use auth context to sign up
+        await authSignUp({
+          email: formData.email,
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          country: formData.country
+        })
+        
+        // Redirect to dashboard or home
+        router.push("/")
+      } else {
+        setError(response.message || "Registration failed")
+      }
+    } catch (err) {
+      console.error("Registration error:", err)
+      setError("An error occurred during registration. Please try again.")
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -90,6 +122,13 @@ export default function SignUpPage() {
             <CardDescription>Create your free account to get personalized course recommendations</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {/* Error Message */}
+            {error && (
+              <div className="bg-red-50 border border-red-200 rounded-md p-3 text-red-600 text-sm">
+                {error}
+              </div>
+            )}
+            
             {/* Social Sign Up */}
             <div className="grid grid-cols-2 gap-4">
               <Button variant="outline" className="w-full bg-transparent">

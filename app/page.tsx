@@ -131,7 +131,7 @@ export default function HomePage() {
         <div className="absolute inset-0">
           <img
             src="/placeholder.svg?height=1080&width=1920"
-            alt="Great Wall and Shanghai skyline"
+            alt=""
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-black/40" />

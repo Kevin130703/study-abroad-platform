@@ -46,6 +46,21 @@ export interface Scholarship {
   location?: string
 }
 
+export interface User {
+  id: number
+  username: string
+  email: string
+  full_name: string
+  country: string
+}
+
+export interface AuthResponse {
+  error: boolean
+  message: string
+  token?: string
+  user?: User
+}
+
 export interface ApiResponse<T> {
   data?: T
   error?: string
@@ -275,4 +290,188 @@ function getMockSchools(
   }
 
   return mockSchools
+}
+
+// 用户注册
+export async function registerUser(userData: {
+  username: string
+  email: string
+  password: string
+  full_name: string
+  country: string
+}): Promise<AuthResponse> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(userData),
+    })
+
+    const data = await response.json()
+    return data
+  } catch (error) {
+    console.error("Registration error:", error)
+    return {
+      error: true,
+      message: "Failed to register. Please try again.",
+    }
+  }
+}
+
+// 用户登录
+export async function loginUser(credentials: {
+  email: string
+  password: string
+}): Promise<AuthResponse> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(credentials),
+    })
+
+    const data = await response.json()
+    return data
+  } catch (error) {
+    console.error("Login error:", error)
+    return {
+      error: true,
+      message: "Failed to login. Please check your credentials.",
+    }
+  }
+}
+
+// 获取当前用户信息
+export async function getCurrentUser(token: string): Promise<ApiResponse<{ user: User }>> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/me`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`,
+      },
+    })
+
+    const data = await response.json()
+
+    if (data.error || !response.ok) {
+      const errorMessage = data.message || data.error || `HTTP error! status: ${response.status}`
+      return { error: errorMessage }
+    }
+
+    return { data }
+  } catch (error) {
+    return { error: "Failed to fetch user information" }
+  }
+}
+
+// 保存课程到收藏
+export async function addToFavorites(programId: string, token: string): Promise<ApiResponse<any>> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/favorites`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`,
+      },
+      body: JSON.stringify({ program_id: parseInt(programId) }),
+    })
+
+    const data = await response.json()
+    return data
+  } catch (error) {
+    console.error("Add to favorites error:", error)
+    return {
+      error: "Failed to add course to favorites",
+    }
+  }
+}
+
+// 从收藏中移除课程
+export async function removeFromFavorites(programId: string, token: string): Promise<ApiResponse<any>> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/favorites/${programId}`, {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`,
+      },
+    })
+
+    const data = await response.json()
+    return data
+  } catch (error) {
+    console.error("Remove from favorites error:", error)
+    return {
+      error: "Failed to remove course from favorites",
+    }
+  }
+}
+
+// 添加课程到对比列表
+export async function addToComparisons(programId: string, token: string): Promise<ApiResponse<any>> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/comparisons`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`,
+      },
+      body: JSON.stringify({ program_id: parseInt(programId) }),
+    })
+
+    const data = await response.json()
+    return data
+  } catch (error) {
+    console.error("Add to comparisons error:", error)
+    return {
+      error: "Failed to add course to comparisons",
+    }
+  }
+}
+
+// 从对比列表中移除课程
+export async function removeFromComparisons(programId: string, token: string): Promise<ApiResponse<any>> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/comparisons/${programId}`, {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`,
+      },
+    })
+
+    const data = await response.json()
+    return data
+  } catch (error) {
+    console.error("Remove from comparisons error:", error)
+    return {
+      error: "Failed to remove course from comparisons",
+    }
+  }
+}
+
+// 清空对比列表
+export async function clearComparisons(token: string): Promise<ApiResponse<any>> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/comparisons`, {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`,
+      },
+    })
+
+    const data = await response.json()
+    return data
+  } catch (error) {
+    console.error("Clear comparisons error:", error)
+    return {
+      error: "Failed to clear comparisons",
+    }
+  }
 }

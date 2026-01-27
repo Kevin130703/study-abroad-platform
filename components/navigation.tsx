@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/components/auth-provider"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -18,6 +19,7 @@ import { Menu, X, User, Settings, LogOut, LayoutDashboard } from "lucide-react"
 // Navigation组件，提供网站的导航栏和用户菜单
 export function Navigation() {
   const [isOpen, setIsOpen] = useState(false)
+  const pathname = usePathname()
   const { user, signOut } = useAuth()
 
   const handleSignOut = () => {
@@ -35,32 +37,56 @@ export function Navigation() {
           </Link>
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-8">
-            <Link href="/about" className="text-gray-700 hover:text-cyan-600 transition-colors">
+          <div className="hidden md:flex items-center space-x-6">
+            <Link 
+              href="/about" 
+              className={`transition-colors ${pathname === '/about' ? 'text-cyan-600 bg-cyan-50 px-3 py-1 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
+            >
               About us
             </Link>
-            <Link href="/courses" className="text-gray-700 hover:text-cyan-600 transition-colors">
-              Courses
-            </Link>
-            <Link href="/universities" className="text-gray-700 hover:text-cyan-600 transition-colors">
+            <Link 
+              href="/universities" 
+              className={`transition-colors ${pathname === '/universities' ? 'text-cyan-600 bg-cyan-50 px-3 py-1 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
+            >
               Universities
             </Link>
-            <Link href="/scholarships" className="text-gray-700 hover:text-cyan-600 transition-colors">
-              Scholarships
+            <Link 
+              href="/courses" 
+              className={`transition-colors ${pathname === '/courses' ? 'text-cyan-600 bg-cyan-50 px-3 py-1 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
+            >
+              Find Courses
+            </Link>
+            <Link 
+              href="/scholarships" 
+              className={`transition-colors ${pathname === '/scholarships' ? 'text-cyan-600 bg-cyan-50 px-3 py-1 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
+            >
+              Find Scholarships
             </Link>
             {/* <Link href="/services" className="text-gray-700 hover:text-cyan-600 transition-colors">
               Services
             </Link> */}
-            <Link href="/compare" className="text-gray-700 hover:text-cyan-600 transition-colors">
+            <Link 
+              href="/compare" 
+              className={`transition-colors ${pathname === '/compare' ? 'text-cyan-600 bg-cyan-50 px-3 py-1 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
+            >
               Compare ({user?.comparedCourses?.length || 0})
             </Link>
-            <Link href="/community" className="text-gray-700 hover:text-cyan-600 transition-colors">
+            <Link 
+              href="/community" 
+              className={`transition-colors ${pathname === '/community' ? 'text-cyan-600 bg-cyan-50 px-3 py-1 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
+            >
               Community
             </Link>
-            <Link href="/messages" className="text-gray-700 hover:text-cyan-600 transition-colors">
+            <Link 
+              href="/messages" 
+              className={`transition-colors ${pathname === '/messages' ? 'text-cyan-600 bg-cyan-50 px-3 py-1 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
+            >
               Messages
             </Link>
-            <Link href="/guidance" className="text-gray-700 hover:text-cyan-600 transition-colors">
+            <Link 
+              href="/guidance" 
+              className={`transition-colors ${pathname === '/guidance' ? 'text-cyan-600 bg-cyan-50 px-3 py-1 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
+            >
               Guidance
             </Link>
           </div>
@@ -140,57 +166,64 @@ export function Navigation() {
           <div className="md:hidden">
             <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3 border-t border-gray-200">
               <Link
-                href="/courses"
-                className="block px-3 py-2 text-gray-700 hover:text-cyan-600 transition-colors"
+                href="/about"
+                className={`block px-3 py-2 transition-colors ${pathname === '/about' ? 'text-cyan-600 bg-cyan-50 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
                 onClick={() => setIsOpen(false)}
               >
-                Courses
+                About us
               </Link>
               <Link
                 href="/universities"
-                className="block px-3 py-2 text-gray-700 hover:text-cyan-600 transition-colors"
+                className={`block px-3 py-2 transition-colors ${pathname === '/universities' ? 'text-cyan-600 bg-cyan-50 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
                 onClick={() => setIsOpen(false)}
               >
                 Universities
               </Link>
               <Link
-                href="/scholarships"
-                className="block px-3 py-2 text-gray-700 hover:text-cyan-600 transition-colors"
+                href="/courses"
+                className={`block px-3 py-2 transition-colors ${pathname === '/courses' ? 'text-cyan-600 bg-cyan-50 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
                 onClick={() => setIsOpen(false)}
               >
-                Scholarships
+                Find Courses
+              </Link>
+              <Link
+                href="/scholarships"
+                className={`block px-3 py-2 transition-colors ${pathname === '/scholarships' ? 'text-cyan-600 bg-cyan-50 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
+                onClick={() => setIsOpen(false)}
+              >
+                Find Scholarships
               </Link>
               <Link
                 href="/services"
-                className="block px-3 py-2 text-gray-700 hover:text-cyan-600 transition-colors"
+                className={`block px-3 py-2 transition-colors ${pathname === '/services' ? 'text-cyan-600 bg-cyan-50 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
                 onClick={() => setIsOpen(false)}
               >
                 Services
               </Link>
               <Link
                 href="/compare"
-                className="block px-3 py-2 text-gray-700 hover:text-cyan-600 transition-colors"
+                className={`block px-3 py-2 transition-colors ${pathname === '/compare' ? 'text-cyan-600 bg-cyan-50 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
                 onClick={() => setIsOpen(false)}
               >
                 Compare ({user?.comparedCourses?.length || 0})
               </Link>
               <Link
                 href="/community"
-                className="block px-3 py-2 text-gray-700 hover:text-cyan-600 transition-colors"
+                className={`block px-3 py-2 transition-colors ${pathname === '/community' ? 'text-cyan-600 bg-cyan-50 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
                 onClick={() => setIsOpen(false)}
               >
                 Community
               </Link>
               <Link
                 href="/messages"
-                className="block px-3 py-2 text-gray-700 hover:text-cyan-600 transition-colors"
+                className={`block px-3 py-2 transition-colors ${pathname === '/messages' ? 'text-cyan-600 bg-cyan-50 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
                 onClick={() => setIsOpen(false)}
               >
                 Messages
               </Link>
               <Link
                 href="/guidance"
-                className="block px-3 py-2 text-gray-700 hover:text-cyan-600 transition-colors"
+                className={`block px-3 py-2 transition-colors ${pathname === '/guidance' ? 'text-cyan-600 bg-cyan-50 rounded-md' : 'text-gray-700 hover:text-cyan-600'}`}
                 onClick={() => setIsOpen(false)}
               >
                 Guidance

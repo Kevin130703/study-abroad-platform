@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Slider } from "@/components/ui/slider"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { Navigation } from "@/components/navigation"
 
 // Mock scholarship data
 const mockScholarships = [
@@ -246,43 +247,7 @@ export default function ScholarshipsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Navigation */}
-      <nav className="sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center space-x-2">
-              <Globe className="h-8 w-8 text-primary" />
-              <span className="font-bold text-xl font-serif">StudyAbroad</span>
-            </div>
-
-            <div className="hidden md:flex items-center space-x-8">
-              <a href="/" className="text-foreground hover:text-primary transition-colors">
-                Home
-              </a>
-              <a href="/courses" className="text-foreground hover:text-primary transition-colors">
-                Find Courses
-              </a>
-              <a href="/universities" className="text-foreground hover:text-primary transition-colors">
-                Universities
-              </a>
-              <a href="/scholarships" className="text-primary font-medium">
-                Scholarships
-              </a>
-              <a href="#" className="text-foreground hover:text-primary transition-colors">
-                Advice
-              </a>
-            </div>
-
-            <div className="flex items-center space-x-4">
-              <Button variant="ghost" size="sm">
-                Sign In
-              </Button>
-              <Button size="sm">Get Started</Button>
-            </div>
-          </div>
-        </div>
-      </nav>
-
+      <Navigation />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">

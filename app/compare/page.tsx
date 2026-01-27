@@ -1,6 +1,7 @@
 "use client"
 
 import { useAuth } from "@/components/auth-provider"
+import { Navigation } from "@/components/navigation"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -10,56 +11,15 @@ import { Separator } from "@/components/ui/separator"
 import { X, Star, MapPin, GraduationCap } from "lucide-react"
 import Link from "next/link"
 
-// Mock course data (in real app, this would come from API)
-const mockCourseDetails = {
-  "1": {
-    id: 1,
-    title: "Master of Business Administration (MBA)",
-    university: "University of Melbourne",
-    location: "Melbourne, Australia",
-    country: "Australia",
-    level: "Postgraduate",
-    subject: "Business",
-    duration: "2 years",
-    fee: 45000,
-    currency: "AUD",
-    rating: 4.8,
-    reviews: 156,
-    description: "A comprehensive MBA program focusing on global business leadership and innovation.",
-    startDate: "February 2024",
-    applicationDeadline: "October 2023",
-    requirements: ["Bachelor's degree", "GMAT 650+", "IELTS 7.0", "Work experience 3+ years"],
-    modules: ["Strategic Management", "Financial Analysis", "Marketing Strategy", "Operations Management"],
-    employmentRate: "95%",
-    averageSalary: "$120,000",
-  },
-  "2": {
-    id: 2,
-    title: "Bachelor of Computer Science",
-    university: "University of Toronto",
-    location: "Toronto, Canada",
-    country: "Canada",
-    level: "Undergraduate",
-    subject: "Computer Science",
-    duration: "4 years",
-    fee: 58000,
-    currency: "CAD",
-    rating: 4.6,
-    reviews: 203,
-    description: "Cutting-edge computer science program with focus on AI and machine learning.",
-    startDate: "September 2024",
-    applicationDeadline: "January 2024",
-    requirements: ["High school diploma", "Mathematics", "IELTS 6.5", "SAT 1400+"],
-    modules: ["Data Structures", "Algorithms", "Machine Learning", "Software Engineering"],
-    employmentRate: "92%",
-    averageSalary: "$85,000",
-  },
-}
+// API base URL from environment
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 export default function ComparePage() {
   const { user, isLoading, removeFromComparison, clearComparison } = useAuth()
   const router = useRouter()
   const [comparedCourses, setComparedCourses] = useState<any[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -68,12 +28,57 @@ export default function ComparePage() {
   }, [user, isLoading, router])
 
   useEffect(() => {
-    if (user && user.comparedCourses) {
-      const courses = user.comparedCourses
-        .map((id) => mockCourseDetails[id as keyof typeof mockCourseDetails])
-        .filter(Boolean)
-      setComparedCourses(courses)
+    const fetchComparedCourses = async () => {
+      if (user && user.comparedCourses && user.comparedCourses.length > 0) {
+        setLoading(true)
+        setError(null)
+        try {
+          // 并行获取所有对比课程的详细信息
+          const coursePromises = user.comparedCourses.map(async (courseId) => {
+            const response = await fetch(`${API_URL}/api/programs/${courseId}`)
+            if (!response.ok) return null
+            const data = await response.json()
+            if (data.program) {
+              return {
+                id: data.program.id,
+                title: data.program.course_name,
+                university: data.program.school_name,
+                location: data.program.location,
+                country: data.program.location.split(', ')[1] || '',
+                level: data.program.course_type,
+                subject: '',
+                duration: data.program.duration,
+                fee: parseInt(data.program.tuition) || 0,
+                currency: 'RMB',
+                rating: 4.5,
+                reviews: 100,
+                description: data.program.entry_requirements?.slice(0, 100) + '...' || '',
+                startDate: data.program.start_date,
+                applicationDeadline: data.program.deadline,
+                requirements: data.program.entry_requirements?.split('\n') || [],
+                modules: [],
+                employmentRate: '90%',
+                averageSalary: '¥80,000',
+              }
+            }
+            return null
+          })
+
+          const courses = await Promise.all(coursePromises)
+          const validCourses = courses.filter(Boolean)
+          setComparedCourses(validCourses)
+        } catch (err) {
+          setError('Failed to load course data')
+          console.error('Error fetching compared courses:', err)
+        } finally {
+          setLoading(false)
+        }
+      } else {
+        setComparedCourses([])
+      }
     }
+
+    fetchComparedCourses()
   }, [user])
 
   if (isLoading) {
@@ -98,22 +103,7 @@ export default function ComparePage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-cyan-50 to-pink-50">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <Link href="/" className="text-2xl font-bold text-cyan-600">
-              StudyAbroad
-            </Link>
-            <div className="flex items-center gap-4">
-              <Link href="/courses" className="text-gray-600 hover:text-cyan-600">
-                Back to Courses
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-
+      <Navigation />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
@@ -134,10 +124,21 @@ export default function ComparePage() {
           <div className="text-center py-12">
             <GraduationCap className="h-12 w-12 text-gray-400 mx-auto mb-4" />
             <h3 className="text-lg font-semibold mb-2">No courses to compare</h3>
-            <p className="text-gray-600 mb-4">Add courses from the course listings to start comparing</p>
+            <p className="text-gray-600 mb-4">Add courses from course listings to start comparing</p>
             <Button asChild>
               <Link href="/courses">Browse Courses</Link>
             </Button>
+          </div>
+        ) : loading ? (
+          <div className="text-center py-12">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading course data...</p>
+          </div>
+        ) : error ? (
+          <div className="text-center py-12">
+            <h3 className="text-lg font-semibold mb-2 text-red-600">Error</h3>
+            <p className="text-gray-600 mb-4">{error}</p>
+            <Button onClick={() => window.location.reload()}>Try Again</Button>
           </div>
         ) : (
           <div className="overflow-x-auto">

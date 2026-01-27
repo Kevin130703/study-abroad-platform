@@ -4,6 +4,7 @@ import type React from "react"
 
 import { useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Globe, Eye, EyeOff, Mail, Lock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,6 +12,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Checkbox } from "@/components/ui/checkbox"
+import { useAuth } from "@/components/auth-provider"
+import { loginUser } from "@/lib/api"
 
 export default function SignInPage() {
   const [email, setEmail] = useState("")
@@ -18,16 +21,34 @@ export default function SignInPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [rememberMe, setRememberMe] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const router = useRouter()
+  const { signIn: authSignIn } = useAuth()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
+    setError(null)
 
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-
-    console.log("Sign in attempt:", { email, password, rememberMe })
-    setIsLoading(false)
+    try {
+      // Call actual login API
+      const response = await loginUser({ email, password })
+      
+      if (!response.error && response.token && response.user) {
+        // Use auth context to sign in
+        await authSignIn(email, password)
+        
+        // Redirect to dashboard or home
+        router.push("/")
+      } else {
+        setError(response.message || "Login failed")
+      }
+    } catch (err) {
+      console.error("Login error:", err)
+      setError("An error occurred during login. Please try again.")
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -49,6 +70,13 @@ export default function SignInPage() {
             <CardDescription>Enter your email and password to access your account</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {/* Error Message */}
+            {error && (
+              <div className="bg-red-50 border border-red-200 rounded-md p-3 text-red-600 text-sm">
+                {error}
+              </div>
+            )}
+            
             {/* Social Sign In */}
             <div className="grid grid-cols-2 gap-4">
               <Button variant="outline" className="w-full bg-transparent">

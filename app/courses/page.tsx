@@ -12,6 +12,7 @@ import { Slider } from "@/components/ui/slider"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { CourseCard } from "@/components/course-card"
+import { Navigation } from "@/components/navigation"
 import { useAuth } from "@/components/auth-provider"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -20,25 +21,23 @@ import Link from "next/link"
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 // 课程筛选过滤器
-const subjects = ["All Subjects", "Business", "Computer Science", "Engineering", "Medicine", "Finance", "Data Science"]
-const countries = ["All Countries", "Australia", "Canada", "UK", "USA", "Switzerland"]
-const levels = ["All Levels", "Undergraduate", "Postgraduate", "PhD"]
+const courseTypes = ["All Types", "Non-degree", "Bachelor", "Master", "Doctoral", "Associate"]
+const durations = ["All Durations", "1 year", "2 years", "3 years", "4 years", "5+ years"]
 
 export default function CoursesPage() {
   const { user, saveCourse, addToComparison } = useAuth()
   const router = useRouter()
 
   const [searchQuery, setSearchQuery] = useState("")
-  const [selectedSubject, setSelectedSubject] = useState("All Subjects")
-  const [selectedCountry, setSelectedCountry] = useState("All Countries")
-  const [selectedLevel, setSelectedLevel] = useState("All Levels")
+  const [selectedCourseType, setSelectedCourseType] = useState("All Types")
+  const [selectedDuration, setSelectedDuration] = useState("All Durations")
   const [feeRange, setFeeRange] = useState([0, 100000])
   const [sortBy, setSortBy] = useState("relevance")
 
   const [courses, setCourses] = useState([])
   const [totalCourses, setTotalCourses] = useState(0)
   const [page, setPage] = useState(1)
-  const [limit] = useState(1000) // 一次显示限制
+  const [limit] = useState(50) // 一次显示限制
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
@@ -50,7 +49,8 @@ export default function CoursesPage() {
       try {
         const params = new URLSearchParams({
           search: searchQuery,
-          course_type: selectedLevel !== "All Levels" ? selectedLevel : '',
+          course_type: selectedCourseType !== "All Types" ? selectedCourseType : '',
+          duration: selectedDuration !== "All Durations" ? selectedDuration : '',
           language: '', // Add if needed
           page: page.toString(),
           limit: limit.toString(),
@@ -58,13 +58,23 @@ export default function CoursesPage() {
 
         // 如果后端支持，请添加更多过滤器(例如，主题、国家、费用)
         // 注意:后端可能需要扩展以处理费用范围、主题和国家
-        if (selectedSubject !== "All Subjects") params.append('subject', selectedSubject) // 需要后端支持
-        if (selectedCountry !== "All Countries") params.append('location', selectedCountry)
         // 非用范围，需要后端支持
 
         const response = await fetch(`${API_URL}/api/programs?${params.toString()}`)
         if (!response.ok) throw new Error('Failed to fetch courses')
         const data = await response.json()
+
+        // 从学费字符串中提取金额的函数
+        const extractFee = (tuitionString: string) => {
+          if (!tuitionString) return 0;
+          // 匹配数字部分，包括逗号
+          const match = tuitionString.match(/\d{1,3}(,\d{3})*/);
+          if (match) {
+            // 移除逗号并转换为数字
+            return parseInt(match[0].replace(/,/g, '')) || 0;
+          }
+          return 0;
+        };
 
         // 将后端数据映射到前端课程结构
         const mappedCourses = data.programs.map(course => ({
@@ -76,7 +86,7 @@ export default function CoursesPage() {
           level: course.course_type,
           subject: '', 
           duration: course.duration,
-          fee: parseInt(course.tuition) || 0,
+          fee: extractFee(course.tuition),
           currency: 'RMB', // 假设为人民币
           rating: 4.5, // 评分
           reviews: 100, // 评论
@@ -86,7 +96,7 @@ export default function CoursesPage() {
           requirements: course.entry_requirements?.split('\n') || [],
         }))
 
-        setCourses(prev => page === 1 ? mappedCourses : [...prev, ...mappedCourses])
+        setCourses(mappedCourses)
         setTotalCourses(data.total || mappedCourses.length) // 如果后端提供总数
       } catch (err) {
         setError(err.message)
@@ -96,7 +106,7 @@ export default function CoursesPage() {
     }
 
     fetchCourses()
-  }, [searchQuery, selectedSubject, selectedCountry, selectedLevel, feeRange, page]) // 依赖项 触发重新获取
+  }, [searchQuery, selectedCourseType, selectedDuration, feeRange, page]) // 依赖项 触发重新获取
 
   // 渲染层排序方式
   const sortedCourses = [...courses].sort((a, b) => {
@@ -114,8 +124,37 @@ export default function CoursesPage() {
     }
   })
 
-  // 费用过滤器
-  const filteredCourses = sortedCourses.filter(course => course.fee >= feeRange[0] && course.fee <= feeRange[1])
+  // 快速筛选状态
+  const [quickFilters, setQuickFilters] = useState({
+    scholarships: false,
+    english: false,
+    online: false
+  });
+
+  // 处理快速筛选变化
+  const handleQuickFilterChange = (filter: string) => {
+    setQuickFilters(prev => ({
+      ...prev,
+      [filter]: !prev[filter as keyof typeof prev]
+    }));
+  };
+
+  // 综合过滤器
+  const filteredCourses = sortedCourses
+    .filter(course => course.fee >= feeRange[0] && course.fee <= feeRange[1])
+    .filter(course => {
+      // 快速筛选逻辑
+      if (quickFilters.scholarships) {
+        // 这里可以添加奖学金筛选逻辑，暂时假设所有课程都有奖学金
+      }
+      if (quickFilters.english) {
+        // 这里可以添加英语授课筛选逻辑，暂时假设所有课程都用英语授课
+      }
+      if (quickFilters.online) {
+        // 这里可以添加在线课程筛选逻辑，暂时假设所有课程都有在线选项
+      }
+      return true;
+    });
 
   // 处理器
   const handleSaveCourse = (courseId: number) => {
@@ -140,44 +179,7 @@ export default function CoursesPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Navigation (unchanged) */}
-      <nav className="sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center space-x-2">
-              <Link href="/">
-                <img src="/logo.png" alt="Study in China Logo" className="h-8 w-auto" />
-              </Link>
-            </div>
-
-            <div className="hidden md:flex items-center space-x-8">
-              <a href="/" className="text-foreground hover:text-primary transition-colors">
-                Home
-              </a>
-              <a href="/courses" className="text-primary font-medium">
-                Find Courses
-              </a>
-              <a href="#" className="text-foreground hover:text-primary transition-colors">
-                Universities
-              </a>
-              <a href="#" className="text-foreground hover:text-primary transition-colors">
-                Scholarships
-              </a>
-              <a href="#" className="text-foreground hover:text-primary transition-colors">
-                Advice
-              </a>
-            </div>
-
-            <div className="flex items-center space-x-4">
-              <Button variant="ghost" size="sm">
-                Sign In
-              </Button>
-              <Button size="sm">Get Started</Button>
-            </div>
-          </div>
-        </div>
-      </nav>
-
+      <Navigation />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* 标题 */}
         <div className="mb-8">
@@ -216,14 +218,14 @@ export default function CoursesPage() {
                       <SheetDescription>Refine your search to find the perfect course</SheetDescription>
                     </SheetHeader>
                     <FilterContent
-                      selectedSubject={selectedSubject}      
-                      setSelectedSubject={setSelectedSubject}   
-                      selectedCountry={selectedCountry}   
-                      setSelectedCountry={setSelectedCountry}  
-                      selectedLevel={selectedLevel}  
-                      setSelectedLevel={setSelectedLevel}
+                      selectedCourseType={selectedCourseType}      
+                      setSelectedCourseType={setSelectedCourseType}   
+                      selectedDuration={selectedDuration}   
+                      setSelectedDuration={setSelectedDuration}  
                       feeRange={feeRange}
                       setFeeRange={setFeeRange}
+                      quickFilters={quickFilters}
+                      handleQuickFilterChange={handleQuickFilterChange}
                     />
                   </SheetContent>
                 </Sheet>
@@ -239,14 +241,14 @@ export default function CoursesPage() {
                   </CardHeader>
                   <CardContent>
                     <FilterContent
-                      selectedSubject={selectedSubject}
-                      setSelectedSubject={setSelectedSubject}
-                      selectedCountry={selectedCountry}
-                      setSelectedCountry={setSelectedCountry}
-                      selectedLevel={selectedLevel}
-                      setSelectedLevel={setSelectedLevel}
+                      selectedCourseType={selectedCourseType}
+                      setSelectedCourseType={setSelectedCourseType}
+                      selectedDuration={selectedDuration}
+                      setSelectedDuration={setSelectedDuration}
                       feeRange={feeRange}
                       setFeeRange={setFeeRange}
+                      quickFilters={quickFilters}
+                      handleQuickFilterChange={handleQuickFilterChange}
                     />
                   </CardContent>
                 </Card>
@@ -258,9 +260,6 @@ export default function CoursesPage() {
           <div className="lg:col-span-3">
             {/* Results Header */}
             <div className="flex items-center justify-between mb-6">
-              <p className="text-muted-foreground">
-                Showing {filteredCourses.length} of {totalCourses} courses
-              </p>
               <Select value={sortBy} onValueChange={setSortBy}>
                 <SelectTrigger className="w-48">
                   <SelectValue placeholder="Sort by" />
@@ -289,17 +288,41 @@ export default function CoursesPage() {
                     onSave={handleSaveCourse}
                     onCompare={handleCompareCourse}
                     onViewDetails={handleViewDetails}
+                    isInComparison={user?.comparedCourses?.includes(course.id.toString()) || false}
                   />
                 ))}
               </div>
             )}
 
-            {/* Load More */}
-            {!loading && filteredCourses.length < totalCourses && (
-              <div className="text-center mt-8">
-                <Button variant="outline" size="lg" onClick={() => setPage(prev => prev + 1)}>
-                  Load More Courses
-                </Button>
+            {/* Pagination */}
+            {!loading && totalCourses > 0 && (
+              <div className="mt-8">
+                <div className="flex justify-between items-center">
+                  <p className="text-sm text-muted-foreground">
+                    Showing {filteredCourses.length} of {totalCourses} courses
+                  </p>
+                  <div className="flex space-x-2">
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={() => setPage(prev => Math.max(1, prev - 1))}
+                      disabled={page === 1}
+                    >
+                      Previous
+                    </Button>
+                    <span className="flex items-center px-3 py-1 text-sm border rounded-md">
+                      Page {page} of {Math.ceil(totalCourses / limit)}
+                    </span>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={() => setPage(prev => prev + 1)}
+                      disabled={filteredCourses.length < limit}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -313,9 +336,8 @@ export default function CoursesPage() {
                   variant="outline"
                   onClick={() => {
                     setSearchQuery("")
-                    setSelectedSubject("All Subjects")
-                    setSelectedCountry("All Countries")
-                    setSelectedLevel("All Levels")
+                    setSelectedCourseType("All Types")
+                    setSelectedDuration("All Durations")
                     setFeeRange([0, 100000])
                   }}
                 >
@@ -332,37 +354,37 @@ export default function CoursesPage() {
 
 // Filter Content Component (unchanged)
 function FilterContent({
-  selectedSubject,
-  setSelectedSubject,
-  selectedCountry,
-  setSelectedCountry,
-  selectedLevel,
-  setSelectedLevel,
+  selectedCourseType,
+  setSelectedCourseType,
+  selectedDuration,
+  setSelectedDuration,
   feeRange,
   setFeeRange,
+  quickFilters,
+  handleQuickFilterChange,
 }: {
-  selectedSubject: string
-  setSelectedSubject: (value: string) => void
-  selectedCountry: string
-  setSelectedCountry: (value: string) => void
-  selectedLevel: string
-  setSelectedLevel: (value: string) => void
+  selectedCourseType: string
+  setSelectedCourseType: (value: string) => void
+  selectedDuration: string
+  setSelectedDuration: (value: string) => void
   feeRange: number[]
   setFeeRange: (value: number[]) => void
+  quickFilters: { scholarships: boolean; english: boolean; online: boolean }
+  handleQuickFilterChange: (filter: string) => void
 }) {
   return (
     <div className="space-y-6">
-      {/* Subject Filter */}
+      {/* Course Type Filter */}
       <div className="space-y-3">
-        <h4 className="font-medium">Subject</h4>
-        <Select value={selectedSubject} onValueChange={setSelectedSubject}>
+        <h4 className="font-medium">Course Type</h4>
+        <Select value={selectedCourseType} onValueChange={setSelectedCourseType}>
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {subjects.map((subject) => (
-              <SelectItem key={subject} value={subject}>
-                {subject}
+            {courseTypes.map((type) => (
+              <SelectItem key={type} value={type}>
+                {type}
               </SelectItem>
             ))}
           </SelectContent>
@@ -371,36 +393,17 @@ function FilterContent({
 
       <Separator />
 
-      {/* Country Filter */}
+      {/* Duration Filter */}
       <div className="space-y-3">
-        <h4 className="font-medium">Country</h4>
-        <Select value={selectedCountry} onValueChange={setSelectedCountry}>
+        <h4 className="font-medium">Duration</h4>
+        <Select value={selectedDuration} onValueChange={setSelectedDuration}>
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {countries.map((country) => (
-              <SelectItem key={country} value={country}>
-                {country}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <Separator />
-
-      {/* Level Filter */}
-      <div className="space-y-3">
-        <h4 className="font-medium">Study Level</h4>
-        <Select value={selectedLevel} onValueChange={setSelectedLevel}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {levels.map((level) => (
-              <SelectItem key={level} value={level}>
-                {level}
+            {durations.map((duration) => (
+              <SelectItem key={duration} value={duration}>
+                {duration}
               </SelectItem>
             ))}
           </SelectContent>
@@ -423,24 +426,36 @@ function FilterContent({
 
       <Separator />
 
-      {/* Quick Filters (unchanged, but can filter API if extended) */}
+      {/* Quick Filters */}
       <div className="space-y-3">
         <h4 className="font-medium">Quick Filters</h4>
         <div className="space-y-2">
           <div className="flex items-center space-x-2">
-            <Checkbox id="scholarships" />
+            <Checkbox 
+              id="scholarships" 
+              checked={quickFilters.scholarships}
+              onCheckedChange={() => handleQuickFilterChange('scholarships')}
+            />
             <label htmlFor="scholarships" className="text-sm">
               Scholarships Available
             </label>
           </div>
           <div className="flex items-center space-x-2">
-            <Checkbox id="english" />
+            <Checkbox 
+              id="english" 
+              checked={quickFilters.english}
+              onCheckedChange={() => handleQuickFilterChange('english')}
+            />
             <label htmlFor="english" className="text-sm">
               Taught in English
             </label>
           </div>
           <div className="flex items-center space-x-2">
-            <Checkbox id="online" />
+            <Checkbox 
+              id="online" 
+              checked={quickFilters.online}
+              onCheckedChange={() => handleQuickFilterChange('online')}
+            />
             <label htmlFor="online" className="text-sm">
               Online Options
             </label>

@@ -1,6 +1,7 @@
 "use client"
 
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react"
+import { loginUser, registerUser, getCurrentUser, addToFavorites, removeFromFavorites, addToComparisons, removeFromComparisons, clearComparisons } from "@/lib/api"
 
 interface User {
   id: string
@@ -16,6 +17,7 @@ interface User {
     countries: string[]
     studyLevel: string[]
   }
+  token?: string
 }
 
 interface AuthContextType {
@@ -42,10 +44,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  // 初始化时检查用户的认证状态
   useEffect(() => {
     const checkAuth = async () => {
-      // Simulate API call to check authentication status
       const savedUser = localStorage.getItem("studyabroad_user")
       if (savedUser) {
-        setUser(JSON.parse(savedUser))
+        try {
+          const userData = JSON.parse(savedUser)
+          if (userData.token) {
+            // 验证token是否仍然有效
+            const userResponse = await getCurrentUser(userData.token)
+            if (!userResponse.error && userResponse.data) {
+              setUser({
+                ...userData,
+                ...userResponse.data.user,
+                token: userData.token,
+              })
+            } else {
+              // Token无效，清除本地存储
+              localStorage.removeItem("studyabroad_user")
+            }
+          }
+        } catch (error) {
+          console.error("Auth check error:", error)
+          localStorage.removeItem("studyabroad_user")
+        }
       }
       setIsLoading(false)
     }
@@ -57,109 +77,78 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = async (email: string, password: string) => {
     setIsLoading(true)
 
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+    try {
+      // 调用真实的登录API
+      const response = await loginUser({ email, password })
 
-    const testAccounts = {
-      "student@test.com": {
-        id: "1",
-        email: "student@test.com",
-        firstName: "Alex",
-        lastName: "Chen",
-        country: "China",
-        savedCourses: ["1", "3", "5"],
-        comparedCourses: ["2", "4"],
-        preferences: {
-          subjects: ["Computer Science", "Business"],
-          countries: ["United States", "United Kingdom"],
-          studyLevel: ["Master's"],
-        },
-      },
-      "john@demo.com": {
-        id: "2",
-        email: "john@demo.com",
-        firstName: "John",
-        lastName: "Smith",
-        country: "India",
-        savedCourses: ["2", "4", "6", "8"],
-        comparedCourses: ["1", "3", "7"],
-        preferences: {
-          subjects: ["Engineering", "Medicine"],
-          countries: ["Australia", "Canada"],
-          studyLevel: ["Bachelor's", "Master's"],
-        },
-      },
-      "maria@example.com": {
-        id: "3",
-        email: "maria@example.com",
-        firstName: "Maria",
-        lastName: "Rodriguez",
-        country: "Mexico",
-        savedCourses: ["7", "9"],
+      if (response.error || !response.token) {
+        setIsLoading(false)
+        throw new Error(response.message || 'Login failed')
+      }
+
+      // 创建用户对象
+      const userData: User = {
+        id: response.user?.id.toString() || '',
+        email: response.user?.email || email,
+        firstName: response.user?.full_name?.split(' ')[0] || 'User',
+        lastName: response.user?.full_name?.split(' ')[1] || '',
+        country: response.user?.country || 'Unknown',
+        savedCourses: [],
         comparedCourses: [],
         preferences: {
-          subjects: ["Arts", "Languages"],
-          countries: ["Spain", "France"],
-          studyLevel: ["Bachelor's"],
+          subjects: [],
+          countries: [],
+          studyLevel: [],
         },
-      },
-    }
+        token: response.token,
+      }
 
-    // 检查是否为测试账号
-    const testUser = testAccounts[email as keyof typeof testAccounts]
-    if (testUser) {
-      setUser(testUser)
-      localStorage.setItem("studyabroad_user", JSON.stringify(testUser))
+      setUser(userData)
+      localStorage.setItem("studyabroad_user", JSON.stringify(userData))
       setIsLoading(false)
-      return
+    } catch (error) {
+      setIsLoading(false)
+      throw error
     }
-
-    // 对于非测试账号，创建一个模拟用户
-    const mockUser: User = {
-      id: "default",
-      email,
-      firstName: "Demo",
-      lastName: "User",
-      country: "United States",
-      savedCourses: [],
-      comparedCourses: [],
-      preferences: {
-        subjects: [],
-        countries: [],
-        studyLevel: [],
-      },
-    }
-
-    setUser(mockUser)
-    localStorage.setItem("studyabroad_user", JSON.stringify(mockUser))
-    setIsLoading(false)
   }
 
   // 模拟用户注册
   const signUp = async (userData: any) => {
     setIsLoading(true)
 
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+    try {
+      // 调用真实的注册API
+      const response = await registerUser(userData)
 
-    const newUser: User = {
-      id: Date.now().toString(),
-      email: userData.email,
-      firstName: userData.firstName,
-      lastName: userData.lastName,
-      country: userData.country,
-      savedCourses: [],
-      comparedCourses: [],
-      preferences: {
-        subjects: [],
-        countries: [userData.country],
-        studyLevel: [],
-      },
+      if (response.error || !response.token) {
+        setIsLoading(false)
+        throw new Error(response.message || 'Registration failed')
+      }
+
+      // 创建用户对象
+      const newUser: User = {
+        id: response.user?.id.toString() || Date.now().toString(),
+        email: response.user?.email || userData.email,
+        firstName: response.user?.full_name?.split(' ')[0] || userData.firstName,
+        lastName: response.user?.full_name?.split(' ')[1] || userData.lastName,
+        country: response.user?.country || userData.country,
+        savedCourses: [],
+        comparedCourses: [],
+        preferences: {
+          subjects: [],
+          countries: [userData.country],
+          studyLevel: [],
+        },
+        token: response.token,
+      }
+
+      setUser(newUser)
+      localStorage.setItem("studyabroad_user", JSON.stringify(newUser))
+      setIsLoading(false)
+    } catch (error) {
+      setIsLoading(false)
+      throw error
     }
-
-    setUser(newUser)
-    localStorage.setItem("studyabroad_user", JSON.stringify(newUser))
-    setIsLoading(false)
   }
 
   // 用户登出
@@ -178,62 +167,131 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   // 保存课程到用户收藏
-  const saveCourse = (courseId: string) => {
-    if (user && !user.savedCourses.includes(courseId)) {
-      const updatedUser = {
-        ...user,
-        savedCourses: [...user.savedCourses, courseId],
+  const saveCourse = async (courseId: string) => {
+    if (user && user.token) {
+      // 检查课程是否已经在收藏列表中
+      if (user.savedCourses.includes(courseId)) {
+        console.log("Course already in saved list")
+        return { error: "Course already in saved list" }
       }
-      setUser(updatedUser)
-      localStorage.setItem("studyabroad_user", JSON.stringify(updatedUser))
+      
+      try {
+        const response = await addToFavorites(courseId, user.token)
+        if (!response.error) {
+          const updatedUser = {
+            ...user,
+            savedCourses: [...user.savedCourses, courseId],
+          }
+          setUser(updatedUser)
+          localStorage.setItem("studyabroad_user", JSON.stringify(updatedUser))
+          return { success: true }
+        } else {
+          console.error("Save course error:", response.error)
+          return { error: response.error }
+        }
+      } catch (error) {
+        console.error("Save course error:", error)
+        return { error: "Failed to save course" }
+      }
+    } else {
+      console.log("User not authenticated")
+      return { error: "User not authenticated" }
     }
   }
 
   // 从用户收藏中移除课程
-  const removeSavedCourse = (courseId: string) => {
-    if (user) {
-      const updatedUser = {
-        ...user,
-        savedCourses: user.savedCourses.filter((id) => id !== courseId),
+  const removeSavedCourse = async (courseId: string) => {
+    if (user && user.token) {
+      try {
+        const response = await removeFromFavorites(courseId, user.token)
+        if (!response.error) {
+          const updatedUser = {
+            ...user,
+            savedCourses: user.savedCourses.filter((id) => id !== courseId),
+          }
+          setUser(updatedUser)
+          localStorage.setItem("studyabroad_user", JSON.stringify(updatedUser))
+        }
+      } catch (error) {
+        console.error("Remove saved course error:", error)
       }
-      setUser(updatedUser)
-      localStorage.setItem("studyabroad_user", JSON.stringify(updatedUser))
     }
   }
 
   // 添加课程到对比列表
-  const addToComparison = (courseId: string) => {
-    if (user && !user.comparedCourses.includes(courseId) && user.comparedCourses.length < 4) {
-      const updatedUser = {
-        ...user,
-        comparedCourses: [...user.comparedCourses, courseId],
+  const addToComparison = async (courseId: string) => {
+    if (user && user.token) {
+      // 检查课程是否已经在比较列表中
+      if (user.comparedCourses.includes(courseId)) {
+        console.log("Course already in comparison list")
+        return { error: "Course already in comparison list" }
       }
-      setUser(updatedUser)
-      localStorage.setItem("studyabroad_user", JSON.stringify(updatedUser))
+      
+      // 检查比较列表是否已达到上限（4个）
+      if (user.comparedCourses.length >= 4) {
+        console.log("Comparison list is full (maximum 4 courses)")
+        return { error: "Comparison list is full (maximum 4 courses)" }
+      }
+      
+      try {
+        const response = await addToComparisons(courseId, user.token)
+        if (!response.error) {
+          const updatedUser = {
+            ...user,
+            comparedCourses: [...user.comparedCourses, courseId],
+          }
+          setUser(updatedUser)
+          localStorage.setItem("studyabroad_user", JSON.stringify(updatedUser))
+          return { success: true }
+        } else {
+          console.error("Add to comparison error:", response.error)
+          return { error: response.error }
+        }
+      } catch (error) {
+        console.error("Add to comparison error:", error)
+        return { error: "Failed to add course to comparison list" }
+      }
+    } else {
+      console.log("User not authenticated")
+      return { error: "User not authenticated" }
     }
   }
 
   //  从对比列表中移除课程
-  const removeFromComparison = (courseId: string) => {
-    if (user) {
-      const updatedUser = {
-        ...user,
-        comparedCourses: user.comparedCourses.filter((id) => id !== courseId),
+  const removeFromComparison = async (courseId: string) => {
+    if (user && user.token) {
+      try {
+        const response = await removeFromComparisons(courseId, user.token)
+        if (!response.error) {
+          const updatedUser = {
+            ...user,
+            comparedCourses: user.comparedCourses.filter((id) => id !== courseId),
+          }
+          setUser(updatedUser)
+          localStorage.setItem("studyabroad_user", JSON.stringify(updatedUser))
+        }
+      } catch (error) {
+        console.error("Remove from comparison error:", error)
       }
-      setUser(updatedUser)
-      localStorage.setItem("studyabroad_user", JSON.stringify(updatedUser))
     }
   }
 
   // 清空对比列表
-  const clearComparison = () => {
-    if (user) {
-      const updatedUser = {
-        ...user,
-        comparedCourses: [],
+  const clearComparison = async () => {
+    if (user && user.token) {
+      try {
+        const response = await clearComparisons(user.token)
+        if (!response.error) {
+          const updatedUser = {
+            ...user,
+            comparedCourses: [],
+          }
+          setUser(updatedUser)
+          localStorage.setItem("studyabroad_user", JSON.stringify(updatedUser))
+        }
+      } catch (error) {
+        console.error("Clear comparison error:", error)
       }
-      setUser(updatedUser)
-      localStorage.setItem("studyabroad_user", JSON.stringify(updatedUser))
     }
   }
 

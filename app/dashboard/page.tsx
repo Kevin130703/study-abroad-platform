@@ -24,11 +24,15 @@ import {
   Star,
 } from "lucide-react"
 import Link from "next/link"
+import { Navigation } from "@/components/navigation"
 
 export default function DashboardPage() {
   const { user, isLoading } = useAuth()
   const router = useRouter()
   const [profileCompletion, setProfileCompletion] = useState(0)
+  const [savedCourses, setSavedCourses] = useState<any[]>([])
+  const [isCoursesLoading, setIsCoursesLoading] = useState(false)
+  const [coursesError, setCoursesError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -48,6 +52,50 @@ export default function DashboardPage() {
       setProfileCompletion(completion)
     }
   }, [user])
+
+  useEffect(() => {
+    // 获取用户收藏课程
+    const fetchSavedCourses = async () => {
+      if (!user) return
+      
+      setIsCoursesLoading(true)
+      setCoursesError(null)
+      
+      try {
+        const savedUser = localStorage.getItem('studyabroad_user')
+        if (!savedUser) {
+          throw new Error('No user found in local storage')
+        }
+        const userData = JSON.parse(savedUser)
+        const token = userData.token
+        if (!token) {
+          throw new Error('No authentication token found')
+        }
+        
+        const response = await fetch('http://localhost:8000/api/favorites', {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        })
+        
+        if (!response.ok) {
+          throw new Error('Failed to fetch saved courses')
+        }
+        
+        const data = await response.json()
+        setSavedCourses(data.favorites || [])
+      } catch (error) {
+        console.error('Error fetching saved courses:', error)
+        setCoursesError('Failed to load saved courses')
+        setSavedCourses([])
+      } finally {
+        setIsCoursesLoading(false)
+      }
+    }
+    
+    fetchSavedCourses()
+  }, [user])
   // 显示加载状态
   if (isLoading) {
     return (
@@ -60,27 +108,6 @@ export default function DashboardPage() {
   if (!user) {
     return null
   }
-  // 模拟的数据
-  const mockSavedCourses = [
-    {
-      id: "1",
-      title: "Master of Computer Science",
-      university: "University of Toronto",
-      country: "Canada",
-      duration: "2 years",
-      tuition: "$45,000/year",
-      image: "/placeholder.svg?height=200&width=300",
-    },
-    {
-      id: "2",
-      title: "MBA in International Business",
-      university: "London Business School",
-      country: "United Kingdom",
-      duration: "1 year",
-      tuition: "$65,000/year",
-      image: "/placeholder.svg?height=200&width=300",
-    },
-  ]
 
   const mockApplications = [
     {
@@ -122,31 +149,7 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-cyan-50 to-pink-50">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <Link href="/" className="text-2xl font-bold text-cyan-600">
-              StudyAbroad
-            </Link>
-            <div className="flex items-center gap-4">
-              <Button variant="ghost" size="sm">
-                <Bell className="h-4 w-4" />
-              </Button>
-              <Button variant="ghost" size="sm">
-                <Settings className="h-4 w-4" />
-              </Button>
-              <Avatar>
-                <AvatarImage src={user.avatar || "/placeholder.svg"} />
-                <AvatarFallback>
-                  {user.firstName[0]}
-                  {user.lastName[0]}
-                </AvatarFallback>
-              </Avatar>
-            </div>
-          </div>
-        </div>
-      </div>
+      <Navigation />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Welcome Section */}
@@ -198,7 +201,7 @@ export default function DashboardPage() {
                   <Heart className="h-4 w-4 text-pink-500" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{mockSavedCourses.length}</div>
+                  <div className="text-2xl font-bold">{savedCourses.length}</div>
                   <p className="text-xs text-muted-foreground">+2 from last month</p>
                 </CardContent>
               </Card>
@@ -276,47 +279,73 @@ export default function DashboardPage() {
 
           {/* Saved Courses Tab */}
           <TabsContent value="saved" className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {mockSavedCourses.map((course) => (
-                <Card key={course.id} className="overflow-hidden">
-                  <div className="aspect-video relative">
-                    <img
-                      src={course.image || "/placeholder.svg"}
-                      alt={course.title}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <CardHeader>
-                    <CardTitle className="text-lg">{course.title}</CardTitle>
-                    <CardDescription className="flex items-center gap-2">
-                      <GraduationCap className="h-4 w-4" />
-                      {course.university}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 text-sm text-gray-600">
-                        <MapPin className="h-4 w-4" />
-                        {course.country}
-                      </div>
-                      <div className="flex items-center gap-2 text-sm text-gray-600">
-                        <Calendar className="h-4 w-4" />
-                        {course.duration}
-                      </div>
-                      <div className="text-lg font-semibold text-cyan-600">{course.tuition}</div>
+            {isCoursesLoading ? (
+              <div className="flex justify-center items-center py-12">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
+              </div>
+            ) : coursesError ? (
+              <Card>
+                <CardContent className="text-center py-8">
+                  <p className="text-red-500 mb-4">{coursesError}</p>
+                  <Button onClick={() => window.location.reload()}>Try Again</Button>
+                </CardContent>
+              </Card>
+            ) : savedCourses.length === 0 ? (
+              <Card>
+                <CardContent className="text-center py-8">
+                  <Heart className="h-12 w-12 text-gray-300 mx-auto mb-4" />
+                  <h3 className="text-lg font-medium mb-2">No Saved Courses</h3>
+                  <p className="text-gray-600 mb-4">You haven't saved any courses yet.</p>
+                  <Button asChild>
+                    <Link href="/">Explore Courses</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {savedCourses.map((course) => (
+                  <Card key={course.id} className="overflow-hidden">
+                    <div className="aspect-video relative">
+                      <img
+                        src={course.image || "/placeholder.svg"}
+                        alt={course.course_name || course.title}
+                        className="w-full h-full object-cover"
+                      />
                     </div>
-                    <div className="flex gap-2 mt-4">
-                      <Button size="sm" className="flex-1">
-                        Apply Now
-                      </Button>
-                      <Button size="sm" variant="outline">
-                        <Heart className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+                    <CardHeader>
+                      <CardTitle className="text-lg">{course.course_name || course.title}</CardTitle>
+                      <CardDescription className="flex items-center gap-2">
+                        <GraduationCap className="h-4 w-4" />
+                        {course.school_name || course.university}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-sm text-gray-600">
+                          <MapPin className="h-4 w-4" />
+                          {course.location || course.country}
+                        </div>
+                        <div className="flex items-center gap-2 text-sm text-gray-600">
+                          <Calendar className="h-4 w-4" />
+                          {course.duration || 'N/A'}
+                        </div>
+                        <div className="text-lg font-semibold text-cyan-600">
+                          {course.tuition_fee ? `$${course.tuition_fee}` : course.tuition || 'N/A'}
+                        </div>
+                      </div>
+                      <div className="flex gap-2 mt-4">
+                        <Button size="sm" className="flex-1">
+                          Apply Now
+                        </Button>
+                        <Button size="sm" variant="outline">
+                          <Heart className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
           </TabsContent>
 
           {/* Applications Tab */}
